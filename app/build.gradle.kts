@@ -10,8 +10,8 @@ android {
         applicationId = "dev.spindle.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.10"
+        versionCode = 16
+        versionName = "0.16"
     }
     buildTypes {
         release {
@@ -24,7 +24,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.environment("SPINDLE_PREVIEW_FONT", System.getenv("SPINDLE_PREVIEW_FONT") ?: "") }
+    }
 }
 
 dependencies {

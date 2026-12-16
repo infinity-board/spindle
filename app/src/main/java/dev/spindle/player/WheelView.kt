@@ -57,6 +57,8 @@ class WheelView(context: Context) : View(context) {
     }
 
     private var cx = 0f; private var cy = 0f; private var outer = 0f; private var inner = 0f
+    /** Ring style: inner edge of the narrow outer band that holds the four controls. */
+    private val bandIn get() = outer * 0.80f
     private var centerDown = false
     private var pressedSeg = -1 // 0 menu, 1 next, 2 play, 3 prev
 
@@ -115,24 +117,27 @@ class WheelView(context: Context) : View(context) {
                     intArrayOf(Color.argb(55, 0, 0, 0), Color.argb(0, 0, 0, 0)), floatArrayOf(keyR / (keyR + 7 * d), 1f), Shader.TileMode.CLAMP)
             }
         } else {
-            outer = min(w * 0.40f, h / 2f - 14 * d)
-            cy = outer + 14 * d // sit near the top of the area, close to the screen
-            inner = outer * 0.34f
+            outer = min(w * 0.37f, h / 2f - 16 * d)
+            cy = h / 2f // centred in the space under the screen
+            inner = outer * 0.30f
         }
         applyFonts()
         // The body dips into a shallow well around the wheel: darker at its top edge.
-        well.shader = LinearGradient(0f, cy - outer - 8 * d, 0f, cy + outer + 8 * d,
-            Color.rgb(0xD2, 0xD2, 0xD0), Color.rgb(0xF4, 0xF4, 0xF2), Shader.TileMode.CLAMP)
-        // The ring catches light from the upper left.
-        ringFill.shader = RadialGradient(cx - outer * 0.3f, cy - outer * 0.35f, outer * 1.4f,
+        shadeRing()
+    }
+
+    /** Ring-style gradients, oriented so light comes from opposite the gravity direction. */
+    private fun shadeRing() {
+        if (outer == 0f) return
+        val lx = lightX; val ly = lightY
+        fun lin(r: Float, from: Int, to: Int) =
+            LinearGradient(cx - lx * r, cy - ly * r, cx + lx * r, cy + ly * r, from, to, Shader.TileMode.CLAMP)
+        well.shader = lin(outer + 8 * d, Color.rgb(0xD2, 0xD2, 0xD0), Color.rgb(0xF4, 0xF4, 0xF2))
+        ringFill.shader = RadialGradient(cx - lx * outer * 0.35f - ly * outer * 0.15f, cy - ly * outer * 0.35f + lx * outer * 0.15f, outer * 1.4f,
             intArrayOf(Color.WHITE, Color.rgb(0xF1, 0xF1, 0xF1), Color.rgb(0xD8, 0xD8, 0xD8)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        // A narrow channel between ring and centre button, shaded like a cut.
-        groove.shader = LinearGradient(0f, cy - inner - 6 * d, 0f, cy + inner + 6 * d,
-            Color.rgb(0xB8, 0xB8, 0xB8), Color.rgb(0xE6, 0xE6, 0xE6), Shader.TileMode.CLAMP)
-        button.shader = LinearGradient(0f, cy - inner, 0f, cy + inner,
-            Color.WHITE, Color.rgb(0xDA, 0xDA, 0xDA), Shader.TileMode.CLAMP)
-        buttonDown.shader = LinearGradient(0f, cy - inner, 0f, cy + inner,
-            Color.rgb(0xC6, 0xC6, 0xC6), Color.rgb(0xE6, 0xE6, 0xE6), Shader.TileMode.CLAMP)
+        groove.shader = lin(inner + 6 * d, Color.rgb(0xB8, 0xB8, 0xB8), Color.rgb(0xE6, 0xE6, 0xE6))
+        button.shader = lin(inner, Color.WHITE, Color.rgb(0xDA, 0xDA, 0xDA))
+        buttonDown.shader = lin(inner, Color.rgb(0xC6, 0xC6, 0xC6), Color.rgb(0xE6, 0xE6, 0xE6))
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -150,35 +155,45 @@ class WheelView(context: Context) : View(context) {
             return
         }
 
-        // Shade a segment while it is held down.
+        // Shade a segment of the outer band while it is held down.
         if (pressedSeg >= 0) {
             val start = -135f + pressedSeg * 90f
             val o = RectF(cx - outer, cy - outer, cx + outer, cy + outer)
             val p = Path().apply {
                 arcTo(o, start, 90f)
-                val ir = inner + 6 * d
+                val ir = bandIn
                 arcTo(RectF(cx - ir, cy - ir, cx + ir, cy + ir), start + 90f, -90f)
                 close()
             }
             canvas.drawPath(p, pressedFill)
         }
 
-        // Four seams split the ring into menu / next / play / previous.
+        // Four seams split the outer band into menu / next / play / previous.
         for (k in 0 until 4) {
             val a = Math.toRadians(45.0 + 90.0 * k)
             val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
-            val r0 = inner + 6 * d; val r1 = outer
+            val r0 = bandIn; val r1 = outer
             canvas.drawLine(cx + ca * r0 + d, cy + sa * r0 + d, cx + ca * r1 + d, cy + sa * r1 + d, seamLight)
             canvas.drawLine(cx + ca * r0, cy + sa * r0, cx + ca * r1, cy + sa * r1, seam)
         }
         canvas.drawCircle(cx, cy, outer, ringEdge)
 
-        val mid = outer - (outer - inner) / 2f + 2 * d
-        canvas.drawText("menu", cx, cy - mid + label.textSize * 0.35f, label)
-        val g = outer * 0.075f
+        // Small labels around the band.
+        val mid = (outer + bandIn) / 2f
+        val old = printed.textSize
+        printed.textSize = (outer - bandIn) * 0.40f
+        canvas.drawText("menu", cx, cy - mid + printed.textSize * 0.36f, printed)
+        printed.textSize = old
+        val g = (outer - bandIn) * 0.32f
         drawSkip(canvas, cx + mid, cy, g, forward = true)
         drawSkip(canvas, cx - mid, cy, g, forward = false)
         drawPlayPause(canvas, cx, cy + mid, g)
+
+        // Inside the band: the scroll wheel, separated by a groove, then the centre button.
+        canvas.drawCircle(cx, cy, bandIn - 3 * d, groove)
+        canvas.drawCircle(cx, cy, bandIn - 3 * d, ringEdge)
+        canvas.drawCircle(cx, cy, bandIn - 7 * d, ringFill)
+        canvas.drawCircle(cx, cy, bandIn - 7 * d, ringEdge)
         drawCentre(canvas, soft = false)
     }
 
@@ -195,20 +210,44 @@ class WheelView(context: Context) : View(context) {
      * shadow just inside its upper edge, a light lip along its lower edge and a
      * very faint rim. raised = a gently domed surface instead (the centre button).
      */
+    /** Settings > Shading: how strong the moulded shading is drawn (fraction of full). */
+    var shading = 0.3f
+        set(v) { field = v; invalidate() }
+    /** Direction the shading falls (unit vector in screen space); straight down unless Tilt is on. */
+    private var lightX = 0f
+    private var lightY = 1f
+    fun setLight(x: Float, y: Float) {
+        if (x != lightX || y != lightY) { lightX = x; lightY = y; shadeRing(); invalidate() }
+    }
+    private fun a(v: Int) = (v * shading).toInt().coerceIn(0, 255)
+
     private fun drawRecess(canvas: Canvas, x: Float, y: Float, r: Float, pressed: Boolean, raised: Boolean = false) {
-        val k = r / (60 * d) // scale shading with size
-        recessPaint.shader = RadialGradient(x, y + r * 0.18f, r * 1.12f,
-            intArrayOf(Color.argb(0, 0, 0, 0), Color.argb(0, 0, 0, 0), Color.argb(if (pressed) 65 else 42, 0, 0, 0)),
-            floatArrayOf(0f, if (raised) 0.7f else 0.82f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawCircle(x, y, r, recessPaint)
-        if (pressed) { recessPaint.shader = null; recessPaint.color = Color.argb(18, 0, 0, 0); canvas.drawCircle(x, y, r, recessPaint) }
-        // Light catching the lower lip.
-        lipPaint.strokeWidth = (1.6f * d).coerceAtLeast(1.2f * d * k.coerceAtMost(1.5f))
-        lipPaint.alpha = 200
-        val o = RectF(x - r + d, y - r + d, x + r - d, y + r - d)
-        canvas.drawArc(o, 20f, 140f, false, lipPaint)
-        rimPaint.strokeWidth = d
-        rimPaint.color = Color.argb(64, 0, 0, 0)
+        // E-ink flattens soft gradients, so the shading uses a crisp crescent
+        // of shadow inside the top edge plus a clear mid-grey groove line.
+        val shift = (r * 0.08f).coerceIn(3 * d, 7 * d)
+        val crescent = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addCircle(x, y, r, Path.Direction.CW)
+            addCircle(x + lightX * shift, y + lightY * shift, r, Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(Path().apply { addCircle(x, y, r, Path.Direction.CW) })
+        recessPaint.shader = null
+        recessPaint.color = Color.argb(if (pressed) 60 else a(80), 0, 0, 0)
+        canvas.drawPath(crescent, recessPaint)
+        // A softer second band below it so the edge fades rather than steps.
+        recessPaint.color = Color.argb(if (pressed) 25 else a(30), 0, 0, 0)
+        val crescent2 = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addCircle(x + lightX * shift, y + lightY * shift, r, Path.Direction.CW)
+            addCircle(x + lightX * shift * 2.2f, y + lightY * shift * 2.2f, r, Path.Direction.CW)
+        }
+        canvas.drawPath(crescent2, recessPaint)
+        if (pressed) { recessPaint.color = Color.argb(24, 0, 0, 0); canvas.drawCircle(x, y, r, recessPaint) }
+        canvas.restore()
+        // Groove line round the edge.
+        rimPaint.strokeWidth = 1.8f * d
+        rimPaint.color = Color.argb(a(if (raised) 90 else 120), 0, 0, 0)
         canvas.drawCircle(x, y, r, rimPaint)
     }
 
@@ -293,7 +332,7 @@ class WheelView(context: Context) : View(context) {
                 lastAngle = angleOf(e.x, e.y)
                 accum = 0.0; rotated = false
                 if (inCenter) { centerDown = true; invalidate() }
-                else if (r > inner + 6 * d && style == "ring") { pressedSeg = segment(lastAngle); invalidate() }
+                else if (r > bandIn && style == "ring") { pressedSeg = segment(lastAngle); invalidate() }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -332,7 +371,7 @@ class WheelView(context: Context) : View(context) {
                 if (rotated || hypot(e.x - downX, e.y - downY) > 30 * d) return true
                 clicker.press()
                 if (inCenter) { listener?.onCenter(); return true }
-                if (style == "ring") fire(segment(angleOf(downX, downY)))
+                if (style == "ring" && hypot(downX - cx, downY - cy) > bandIn) fire(segment(angleOf(downX, downY)))
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {

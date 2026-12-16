@@ -23,7 +23,7 @@ class PreviewTest {
     private val ctx get() = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val out = File(System.getProperty("previewDir") ?: "build/previews").apply { mkdirs() }
 
-    private fun render(name: String, style: String, setup: (ScreenView) -> Unit) {
+    private fun render(name: String, style: String, light: Pair<Float, Float> = 0f to 1f, setup: (ScreenView) -> Unit) {
         val screen = ScreenView(ctx)
         val wheel = WheelView(ctx).apply { this.style = style }
         val statusBar = 24 * ctx.resources.displayMetrics.density
@@ -38,6 +38,7 @@ class PreviewTest {
         val w = 824; val h = 1648
         root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         root.layout(0, 0, w, h)
+        wheel.setLight(light.first, light.second)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         root.draw(c)
@@ -63,9 +64,11 @@ class PreviewTest {
                 .map { n -> Row(n, arrow = true) {} }).also { m -> m.loading = false; m.sel = 2 }
         }
         render("4-menu-ring", "ring") { it.screen = menu() }
-        // Preview only: James's own font file, if present on this machine (never bundled).
-        val own = File("/mnt/user-data/uploads/60ec9af2-spoon-12-1.otf")
-        if (own.exists()) {
+        render("8-tilt-left-keys", "buttons", -0.71f to 0.71f) { it.screen = menu() }
+        render("9-tilt-left-ring", "ring", -0.71f to 0.71f) { it.screen = menu() }
+        // Optional: preview a custom font (never bundled). Set SPINDLE_PREVIEW_FONT=/path/to/font.otf
+        val own = System.getenv("SPINDLE_PREVIEW_FONT")?.let { File(it) }
+        if (own != null && own.exists()) {
             own.copyTo(File(ctx.getExternalFilesDir(null), "font.otf"), overwrite = true)
             ctx.getSharedPreferences("ui", 0).edit().putString("font", "Custom").commit()
             render("5-menu-custom", "buttons") { it.screen = menu() }

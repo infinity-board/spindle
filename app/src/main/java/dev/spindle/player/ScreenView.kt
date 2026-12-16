@@ -77,7 +77,9 @@ class ScreenView(context: Context) : View(context) {
 
     private val d = resources.displayMetrics.density
     private val headerH = 40 * d
-    val rowH = 44 * d
+    /** Five rows fill the screen under the title bar. */
+    var rowH = 44 * d
+        private set
     private val pad = 16 * d
 
     private val black = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK }
@@ -148,6 +150,7 @@ class ScreenView(context: Context) : View(context) {
         val pwid = w * PANEL_W
         panel.set((w - pwid) / 2f, TOP_GAP * d, (w + pwid) / 2f, TOP_GAP * d + pwid * PANEL_ASPECT)
         pw = panel.width().toInt(); ph = panel.height().toInt()
+        rowH = (ph - headerH) / 5f
         shade.shader = android.graphics.LinearGradient(0f, panel.top, 0f, panel.top + 10 * d,
             Color.argb(90, 0, 0, 0), Color.argb(0, 0, 0, 0), android.graphics.Shader.TileMode.CLAMP)
     }

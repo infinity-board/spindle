@@ -26,7 +26,7 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-class MainActivity : Activity(), WheelView.Listener {
+class MainActivity : Activity(), WheelView.Listener, android.hardware.SensorEventListener {
     private val scope = MainScope()
     private lateinit var plex: Plex
     private lateinit var screenView: ScreenView
@@ -55,6 +55,7 @@ class MainActivity : Activity(), WheelView.Listener {
             style = getSharedPreferences("ui", MODE_PRIVATE).getString("style", "buttons") ?: "buttons"
         }
         screenView.textOnlyNow = wheel.style == "buttons"
+        wheel.shading = getSharedPreferences("ui", MODE_PRIVATE).getFloat("shading", 0.3f)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(ScreenView.BODY)
@@ -94,6 +95,53 @@ class MainActivity : Activity(), WheelView.Listener {
         controller?.release(); controller = null
         super.onStop()
     }
+
+    // ---- Tilt shading ------------------------------------------------------
+    // Shadows follow gravity. Snapped to 16 directions and redrawn only when the
+    // direction changes, so the e-ink screen isn't refreshing constantly.
+
+    private val sensors by lazy { getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager }
+    private val gravitySensor by lazy {
+        // The raw accelerometer reacts faster than the fused (and smoothed) gravity sensor.
+        sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+            ?: sensors.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY)
+    }
+    private var tiltOn: Boolean
+        get() = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("tilt", false)
+        set(v) { getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("tilt", v).apply(); updateTilt() }
+    private var gx = 0f; private var gy = 9.8f
+    private var lastLx = 0f; private var lastLy = 1f
+
+    private fun updateTilt() {
+        sensors.unregisterListener(this)
+        if (tiltOn && gravitySensor != null) {
+            val ok = sensors.registerListener(this, gravitySensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+            android.util.Log.d("Spindle", "tilt sensor ${gravitySensor?.name} registered=$ok")
+        }
+        else wheel.setLight(0f, 1f)
+    }
+
+    override fun onResume() { super.onResume(); updateTilt() }
+    override fun onPause() { sensors.unregisterListener(this); super.onPause() }
+
+    override fun onSensorChanged(e: android.hardware.SensorEvent) {
+        // Smooth, then turn device axes into screen direction (y grows downward).
+        gx = gx * 0.4f + (-e.values[0]) * 0.6f
+        gy = gy * 0.4f + (e.values[1]) * 0.6f
+        val m = kotlin.math.hypot(gx, gy)
+        if (m < 2f) return // lying flat: keep the last direction
+        val ang = kotlin.math.atan2(gy, gx)
+        val step = (Math.PI * 2 / 16).toFloat()
+        val snapped = kotlin.math.round(ang / step) * step
+        val nx = kotlin.math.cos(snapped); val ny = kotlin.math.sin(snapped)
+        if (nx != lastLx || ny != lastLy) {
+            lastLx = nx; lastLy = ny
+            android.util.Log.d("Spindle", "tilt light direction %.2f,%.2f".format(nx, ny))
+        }
+        wheel.setLight(nx, ny)
+    }
+
+    override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
 
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 
@@ -229,12 +277,22 @@ class MainActivity : Activity(), WheelView.Listener {
                 },
                 Row("Clicks", Clicker.level(this)) { Clicker.nextLevel(this); build(); screenView.invalidate() },
                 Row("Click Sound", if (Clicker.sound(this)) "On" else "Off") { Clicker.toggleSound(this); build(); screenView.invalidate() },
+                Row("Shading", "${(wheel.shading * 100).toInt()}%") {
+                    val steps = listOf(0.1f, 0.2f, 0.3f, 0.45f, 0.65f, 1f)
+                    wheel.shading = steps[(steps.indexOfFirst { it >= wheel.shading - 0.01f } + 1) % steps.size]
+                    getSharedPreferences("ui", MODE_PRIVATE).edit().putFloat("shading", wheel.shading).apply()
+                    build(); screenView.invalidate()
+                },
+                Row("Tilt Shading", if (gravitySensor == null) "n/a" else if (tiltOn) "On" else "Off") {
+                    if (gravitySensor != null) tiltOn = !tiltOn
+                    build(); screenView.invalidate()
+                },
                 Row("Font", Fonts.current(this).name) {
                     Fonts.next(this); screenView.applyFonts(); wheel.applyFonts(); build(); screenView.invalidate()
                 },
                 Row("Server", plex.serverName ?: "") { chooseServer() },
                 Row("Sign Out") { controller?.stop(); controller?.clearMediaItems(); plex.signOut(); signIn() },
-                Row("About", "0.10") { },
+                Row("About", "0.16") { },
             )
         }
         build()
