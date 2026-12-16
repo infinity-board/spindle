@@ -1,0 +1,23 @@
+# Spindle
+
+A small, retro-style music player for Android e-ink devices (built for the BOOX Palma 3) that plays from a Plex Media Server.
+
+- Text menus: Music > Playlists / Artists / Albums / Songs, Shuffle Songs, Now Playing, Settings
+- Drag around the wheel to scroll, tap the centre to select; MENU goes back
+- Two wheel styles (Settings > Wheel): a row of four keys above a plain wheel, or a four-section ring
+- Background playback with notification controls (Media3 / ExoPlayer)
+- E-ink friendly: greyscale, no animations, minimal redraws
+
+## Sign in
+On first launch Spindle shows a 4-letter code. Open https://plex.tv/link on another device, sign in and enter it. Spindle then lists the Plex servers your account can reach (including ones shared with you).
+
+## Build
+Requires JDK 17+ and the Android SDK (platform 35).
+
+    ./gradlew assembleRelease
+
+The release build is signed with the local debug key; use the same key for updates or Android will refuse to install over the old version.
+
+## Fonts
+Built-in fonts are under the SIL Open Font License (see app/src/main/assets/fonts/OFL.txt): Pixelify Sans, Chakra Petch, Jersey 10, Space Grotesk, VT323.
+You can add your own font on the device: copy it to `Android/data/dev.spindle.player/files/font.ttf` (or `.otf`) and choose "Custom" in Settings > Font.
