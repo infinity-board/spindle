@@ -182,7 +182,16 @@ class MainActivity : Activity(), WheelView.Listener, android.hardware.SensorEven
 
     private fun start() {
         when {
-            plex.isReady -> replaceAll(mainMenu())
+            plex.isReady -> {
+                replaceAll(mainMenu())
+                scope.launch {
+                    try {
+                        plex.servers()
+                        android.util.Log.i("Spindle", "current server '${plex.serverName}'; music libraries: " +
+                            plex.allMusicSections().joinToString { "${it.second} [${it.first}]" } + "; hidden: ${plex.hiddenSections}")
+                    } catch (_: Exception) { }
+                }
+            }
             plex.userToken != null -> chooseServer()
             else -> signIn()
         }
@@ -269,7 +278,7 @@ class MainActivity : Activity(), WheelView.Listener, android.hardware.SensorEven
                 Row("Repeat", when (c?.repeatMode) { Player.REPEAT_MODE_ALL -> "All"; Player.REPEAT_MODE_ONE -> "One"; else -> "Off" }) {
                     c?.let { it.repeatMode = (it.repeatMode + 1) % 3 }; build(); screenView.invalidate()
                 },
-                Row("Wheel", if (wheel.style == "buttons") "Keys" else "Ring") {
+                Row("Wheel", if (wheel.style == "buttons") "3rd Gen" else "1st/2nd Gen") {
                     wheel.style = if (wheel.style == "buttons") "ring" else "buttons"
                     getSharedPreferences("ui", MODE_PRIVATE).edit().putString("style", wheel.style).apply()
                     screenView.textOnlyNow = wheel.style == "buttons"
@@ -290,12 +299,35 @@ class MainActivity : Activity(), WheelView.Listener, android.hardware.SensorEven
                 Row("Font", Fonts.current(this).name) {
                     Fonts.next(this); screenView.applyFonts(); wheel.applyFonts(); build(); screenView.invalidate()
                 },
+                Row("Libraries", arrow = true) { push(librariesMenu()) },
                 Row("Server", plex.serverName ?: "") { chooseServer() },
                 Row("Sign Out") { controller?.stop(); controller?.clearMediaItems(); plex.signOut(); signIn() },
-                Row("About", "0.16") { },
+                Row("About", "0.18") { },
             )
         }
         build()
+        return m
+    }
+
+    /** Turn individual music libraries on or off, e.g. to hide an audiobook library. */
+    private fun librariesMenu(): MenuScreen {
+        val m = MenuScreen("Libraries").also { it.loading = true }
+        fun build(secs: List<Pair<String, String>>) {
+            val hidden = plex.hiddenSections
+            m.rows = secs.map { (key, name) ->
+                Row(name, if (key in hidden) "Off" else "On") {
+                    val h = plex.hiddenSections.toMutableSet()
+                    if (key in h) h.remove(key) else if (secs.size - h.size > 1) h.add(key)
+                    plex.hiddenSections = h
+                    build(secs); screenView.invalidate()
+                }
+            }
+        }
+        scope.launch {
+            try { build(plex.allMusicSections()) } catch (e: Exception) { m.rows = listOf(Row("Couldn't load libraries") {}) }
+            m.loading = false
+            screenView.invalidate()
+        }
         return m
     }
 

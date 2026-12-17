@@ -61,6 +61,11 @@ class Plex(context: Context) {
 
     val isReady get() = serverUri != null && serverToken != null
 
+    /** Music library keys the user has switched off (Settings > Libraries). Empty = all on. */
+    var hiddenSections: Set<String>
+        get() = prefs.getStringSet("hiddenSections", emptySet()) ?: emptySet()
+        set(v) = prefs.edit().putStringSet("hiddenSections", v).apply()
+
     fun signOut() = prefs.edit().clear().putString("clientId", clientId).apply()
 
     // ---- HTTP ---------------------------------------------------------------
@@ -124,6 +129,7 @@ class Plex(context: Context) {
                 }
             }.map { it.getString("uri") }
             out += PlexServer(r.optString("name"), r.optString("accessToken"), sorted, r.optBoolean("owned"))
+            android.util.Log.i("Spindle", "server visible: '${r.optString("name")}' owned=${r.optBoolean("owned")}")
         }
         return out
     }
@@ -136,7 +142,13 @@ class Plex(context: Context) {
             }
         }.awaitAll()
         val ok = results.firstOrNull { it != null } ?: return@coroutineScope false
+        if (serverName != server.name) hiddenSections = emptySet()
         serverName = server.name; serverUri = ok; serverToken = server.token
+        try {
+            val secs = allMusicSections()
+            android.util.Log.i("Spindle", "connected to '${server.name}' (owned=${server.owned}); music libraries: " +
+                secs.joinToString { "${it.second} [${it.first}]" })
+        } catch (_: Exception) { }
         true
     }
 
@@ -174,8 +186,14 @@ class Plex(context: Context) {
         )
     }
 
-    /** Music libraries on the server (Plex calls them "artist" sections). */
+    /** Music libraries that are switched on. */
     suspend fun musicSections(): List<Pair<String, String>> {
+        val hidden = hiddenSections
+        return allMusicSections().filter { it.first !in hidden }
+    }
+
+    /** All music libraries on the server (Plex calls them "artist" sections), on or off. */
+    suspend fun allMusicSections(): List<Pair<String, String>> {
         val arr = media("/library/sections").optJSONArray("Directory") ?: JSONArray()
         return (0 until arr.length()).map { arr.getJSONObject(it) }
             .filter { it.optString("type") == "artist" }

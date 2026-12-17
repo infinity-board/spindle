@@ -4,13 +4,13 @@ A small, retro-style music player for Android e-ink devices (built for the BOOX 
 
 - Text menus: Music > Playlists / Artists / Albums / Songs, Shuffle Songs, Now Playing, Settings
 - Drag around the wheel to scroll, tap the centre to select; MENU goes back
-- Two wheel styles (Settings > Wheel): a row of four keys above a plain wheel, or a four-section ring
+- Two wheel styles (Settings > Wheel), named after the generation that inspired them: 3rd Gen (a row of four keys above a plain wheel) or 1st/2nd Gen (a four-section ring). The centre button sits in the same place in both
 - Background playback with notification controls (Media3 / ExoPlayer)
 - E-ink friendly: greyscale, no animations, minimal redraws
 
 ## Screenshots
 
-| Main menu (Keys) | Now Playing | Long list | Ring style |
+| Main menu (3rd Gen) | Now Playing | Long list | 1st/2nd Gen style |
 |---|---|---|---|
 | ![Main menu](docs/screenshots/menu-keys.png) | ![Now Playing](docs/screenshots/now-playing.png) | ![Artists](docs/screenshots/artists.png) | ![Ring style](docs/screenshots/menu-ring.png) |
 
@@ -18,7 +18,7 @@ Rendered at the Palma 3's resolution (824 x 1648) with the built-in Pixelify fon
 
 ## Settings
 
-- **Wheel**: Keys (four round keys above a plain scroll wheel) or Ring (controls on a narrow outer band, scroll wheel inside)
+- **Wheel**: 3rd Gen (four round keys above a plain scroll wheel) or 1st/2nd Gen (controls on a narrow outer band, scroll wheel inside)
 - **Shading**: strength of the moulded shading (default 30%)
 - **Tilt Shading**: shadows follow gravity via the accelerometer
 - **Clicks / Click Sound**: vibration strength per wheel step, optional tick sound

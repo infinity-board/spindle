@@ -96,16 +96,19 @@ class WheelView(context: Context) : View(context) {
         val w = width.toFloat(); val h = height.toFloat()
         if (w == 0f) return
         cx = w / 2f
+        // Both styles share one centre point and one centre-button size, taken from the
+        // 3rd-gen layout, so switching styles never moves where you press.
+        keyR = w * 0.07f
+        printed.textSize = keyR * 0.34f
+        keyY = keyR + 16 * d
+        val top = keyY + keyR + 24 * d
+        val keysOuter = min(w * 0.34f, (h - top) / 2f - 12 * d)
+        cy = top + (h - top) / 2f
+        inner = keysOuter * 0.37f
         if (style == "buttons") {
-            keyR = w * 0.07f
-            printed.textSize = keyR * 0.34f
-            keyY = keyR + 16 * d
             val span = w * ScreenView.PANEL_W // row is as wide as the screen
             for (i in 0 until 4) keyX[i] = (w - span) / 2f + keyR + i * (span - 2 * keyR) / 3f
-            val top = keyY + keyR + 24 * d
-            outer = min(w * 0.34f, (h - top) / 2f - 12 * d)
-            cy = top + (h - top) / 2f // centred in the space below the keys
-            inner = outer * 0.37f
+            outer = keysOuter
             for (i in 0 until 4) {
                 val x = keyX[i]
                 // Soft pads: lit from above, gently darker at the rim, set in a faint shadow.
@@ -117,9 +120,8 @@ class WheelView(context: Context) : View(context) {
                     intArrayOf(Color.argb(55, 0, 0, 0), Color.argb(0, 0, 0, 0)), floatArrayOf(keyR / (keyR + 7 * d), 1f), Shader.TileMode.CLAMP)
             }
         } else {
-            outer = min(w * 0.37f, h / 2f - 16 * d)
-            cy = h / 2f // centred in the space under the screen
-            inner = outer * 0.30f
+            // The ring is bigger, so it grows around the shared centre as far as the edges allow.
+            outer = minOf(w * 0.37f, h - cy - 12 * d, cy - 10 * d)
         }
         applyFonts()
         // The body dips into a shallow well around the wheel: darker at its top edge.
